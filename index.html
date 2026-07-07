@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>City Race - Jogo de Corrida</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: #333;
+            font-family: 'Arial', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            overflow: hidden;
+            color: white;
+        }
+
+        #score-board {
+            font-size: 1.5rem;
+            margin-bottom: 10px;
+            font-weight: bold;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+        }
+
+        /* Cenário da Cidade (Dia) */
+        #game-container {
+            position: relative;
+            width: 400px;
+            height: 550px;
+            background-color: #555; /* Asfalto da pista */
+            border-left: 15px solid #888; /* Calçadas da cidade */
+            border-right: 15px solid #888;
+            overflow: hidden;
+            box-shadow: 0 15px 30px rgba(0,0,0,0.7);
+        }
+
+        /* Linhas da pista se movendo para dar efeito de velocidade */
+        .road-line {
+            position: absolute;
+            width: 8px;
+            height: 60px;
+            background-color: #fff;
+            left: 50%;
+            transform: translateX(-50%);
+        }
+
+        /* Carro do Jogador */
+        #player-car {
+            position: absolute;
+            width: 40px;
+            height: 70px;
+            background-color: #ff2222; /* Vermelho Esportivo */
+            border-radius: 6px;
+            bottom: 30px;
+            left: 180px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.4);
+            transition: left 0.05s ease-out;
+        }
+
+        /* Detalhes do Carro (Vidro) */
+        #player-car::before, .enemy-car::before {
+            content: '';
+            position: absolute;
+            top: 15px;
+            left: 5px;
+            width: 30px;
+            height: 15px;
+            background-color: #aae;
+            border-radius: 3px;
+        }
+
+        /* Outros carros de corrida */
+        .enemy-car {
+            position: absolute;
+            width: 40px;
+            height: 70px;
+            border-radius: 6px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.4);
+        }
+
+        #game-over-screen {
+            display: none;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.85);
+            padding: 30px;
+            border-radius: 10px;
+            text-align: center;
+            border: 2px solid #ff2222;
+        }
+
+        #btn-restart {
+            margin-top: 15px;
+            padding: 10px 20px;
+            background-color: #ffcc00;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 1rem;
+        }
+
+        #instructions {
+            margin-top: 15px;
+            font-size: 0.9rem;
+            color: #ccc;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="score-board">Distância: <span id="distance">0</span>m</div>
+
+    <div id="game-container">
+        <div class="road-line" style="top: 0px;"></div>
+        <div class="road-line" style="top: 140px;"></div>
+        <div class="road-line" style="top: 280px;"></div>
+        <div class="road-line" style="top: 420px;"></div>
+
+        <div id="player-car"></div>
+
+        <div id="game-over-screen">
+            <h2>Fim de Corrida!</h2>
+            <p>Você bateu o carro.</p>
+            <button id="btn-restart" onclick="resetGame()">Correr Novamente</button>
+        </div>
+    </div>
+
+    <div id="instructions">
+        Use as setas da ◀ Esquerda e Direita ▶ ou as teclas A e D para pilotar.
+    </div>
+
+    <script>
+        const player = document.getElementById('player-car');
+        const container = document.getElementById('game-container');
+        const distanceDisplay = document.getElementById('distance');
+        const gameOverScreen = document.getElementById('game-over-screen');
+        const lines = document.querySelectorAll('.road-line');
+
+        let playerX = 180;
+        let distance = 0;
+        let isGameOver = false;
+        let gameSpeed = 5;
+        let enemies = [];
+        
+        // Cores para os carros adversários
+        const colors = ['#0000ff', '#00ff00', '#ff00ff', '#ffcc00', '#00ffff'];
+
+        // Movimentação por teclado
+        window.addEventListener('keydown', (e) => {
+            if (isGameOver) return;
+            if (e.key === 'ArrowLeft' || e.key.toLowerCase() === 'a') {
+                if (playerX > 20) playerX -= 20;
+            }
+            if (e.key === 'ArrowRight' || e.key.toLowerCase() === 'd') {
+                if (playerX < 340) playerX += 20;
+            }
+            player.style.left = playerX + 'px';
+        });
+
+        // Função para criar carros de corrida adversários
+        function spawnEnemy() {
+            if (isGameOver) return;
+
+            const enemy = document.createElement('div');
+            enemy.classList.add('enemy-car');
+            
+            // Posição aleatória nas pistas (esquerda, meio ou direita)
+            const lanes = [30, 110, 190, 270, 330];
+            const randomLane = lanes[Math.floor(Math.random() * lanes.length)];
+            
+            enemy.style.left = randomLane + 'px';
+            enemy.style.top = '-80px';
+            enemy.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+            
+            container.appendChild(enemy);
+            enemies.push(enemy);
+
+            // Tempo aleatório para o próximo carro surgir
+            setTimeout(spawnEnemy, Math.random() * 1500 + 1000);
+        }
+
+        // Loop principal do jogo
+        function updateGame() {
+            if (isGameOver) return;
+
+            // 1. Mover as linhas da estrada (Efeito de Movimento)
+            lines.forEach(line => {
+                let top = parseInt(line.style.top);
+                top += gameSpeed;
+                if (top > 550) top = -60;
+                line.style.top = top + 'px';
+            });
+
+            // 2. Mover carros inimigos e verificar colisão
+            enemies.forEach((enemy, index) => {
+                let enemyTop = parseInt(enemy.style.top);
+                enemyTop += gameSpeed + 2; // Inimigos descem um pouco mais rápido
+                enemy.style.top = enemyTop + 'px';
+
+                // Remover carros que saíram da tela
+                if (enemyTop > 550) {
+                    enemy.remove();
+                    enemies.splice(index, 1);
+                }
+
+                // Lógica de colisão por proximidade (Hitbox)
+                let enemyLeft = parseInt(enemy.style.left);
+                if (
+                    enemyTop + 70 > 450 && // 450 é a posição aproximada do topo do player
+                    enemyTop < 520 &&
+                    enemyLeft < playerX + 40 &&
+                    enemyLeft + 40 > playerX
+                ) {
+                    endGame();
+                }
+            });
+
+            // 3. Atualizar pontuação (distância)
+            distance += 1;
+            distanceDisplay.textContent = distance;
+
+            // Aumentar a velocidade gradualmente
+            if (distance % 500 === 0) gameSpeed += 1;
+
+            requestAnimationFrame(updateGame);
+        }
+
+        function endGame() {
+            isGameOver = true;
+            gameOverScreen.style.display = 'block';
+        }
+
+        function resetGame() {
+            // Limpar carros antigos da tela
+            enemies.forEach(enemy => enemy.remove());
+            enemies = [];
+            
+            // Resetar variáveis
+            playerX = 180;
+            player.style.left = playerX + 'px';
+            distance = 0;
+            gameSpeed = 5;
+            isGameOver = false;
+            
+            gameOverScreen.style.display = 'none';
+            
+            // Reiniciar loops
+            updateGame();
+        }
+
+        // Iniciar
+        spawnEnemy();
+        updateGame();
+    </script>
+</body>
+</html>
